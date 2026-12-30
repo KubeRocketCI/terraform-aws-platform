@@ -61,3 +61,28 @@ data "aws_iam_policy_document" "instance_assume_role_policy" {
 data "aws_iam_roles" "admin_role" {
   name_regex = "${var.admin_role_prefix}*"
 }
+
+data "aws_iam_policy_document" "tekton_security" {
+  count = var.create_tekton_security_iam_role ? 1 : 0
+
+  statement {
+    actions   = ["ecr:GetAuthorizationToken"]
+    resources = ["*"]
+  }
+
+  statement {
+    actions = [
+      "ecr:BatchCheckLayerAvailability",
+      "ecr:BatchGetImage",
+      "ecr:GetDownloadUrlForLayer",
+    ]
+    resources = [for repository in var.tekton_security_repositories : "arn:aws:ecr:${var.region}:${data.aws_caller_identity.current.account_id}:repository/${repository}"]
+  }
+
+  lifecycle {
+    precondition {
+      condition     = length(var.tekton_security_service_accounts) > 0 && length(var.tekton_security_repositories) > 0
+      error_message = "The Tekton security role has no default scope. List its ServiceAccounts in tekton_security_service_accounts and the ECR repositories in tekton_security_repositories."
+    }
+  }
+}
