@@ -20,6 +20,11 @@ kaniko_repository_actions = [
   "ecr:UploadLayerPart",
 ]
 
+# -- IAM role for the Tekton security pipelines; see eks/variables.tf.
+create_tekton_security_iam_role  = true
+tekton_security_service_accounts = ["krci:tekton-security"]
+tekton_security_repositories     = ["krci/*"]
+
 vpc_id             = "vpc-053a2853a6b2649da"
 private_subnets_id = ["subnet-012345678910", "subnet-012345678910"] # eu-central-1a, eu-central-1b. EKS must have two subnets.
 public_subnets_id  = ["subnet-012345678910", "subnet-012345678910"] # eu-central-1a, eu-central-1b. ALB must have two subnets.

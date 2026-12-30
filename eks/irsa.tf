@@ -84,7 +84,7 @@ module "externalsecrets_irsa" {
 
 check "external_secrets_role_scope" {
   assert {
-    condition     = alltrue([for sa in var.external_secrets_service_accounts : !can(regex("^[*]$|:[*?]+$", sa))])
+    condition     = alltrue([for sa in var.external_secrets_service_accounts : !can(regex(local.every_service_account_regex, sa))])
     error_message = "external_secrets_service_accounts admits every ServiceAccount of the cluster or of a namespace to the External Secrets Operator role. List the ServiceAccounts the SecretStores use."
   }
 
@@ -129,7 +129,7 @@ module "kaniko_iam_role" {
 
 check "kaniko_role_scope" {
   assert {
-    condition     = !var.create_kaniko_iam_role || alltrue([for sa in var.kaniko_service_accounts : !can(regex("^[*]$|:[*?]+$", sa))])
+    condition     = !var.create_kaniko_iam_role || alltrue([for sa in var.kaniko_service_accounts : !can(regex(local.every_service_account_regex, sa))])
     error_message = "kaniko_service_accounts admits every ServiceAccount of the cluster or of a namespace to the Kaniko role. List the ServiceAccounts the build pipelines run as."
   }
 
@@ -172,6 +172,57 @@ module "kaniko_iam_policy" {
       }
     ]
   })
+
+  tags = local.tags
+}
+
+##########################################################
+#                IRSA for Tekton Security                #
+##########################################################
+
+module "tekton_security_iam_role" {
+  source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts"
+  version = "6.1.0"
+
+  create = var.create_tekton_security_iam_role
+
+  name                 = "AWSIRSA_${replace(title(local.cluster_name), "-", "")}_TektonSecurityAccess"
+  trust_condition_test = "StringLike"
+  permissions_boundary = var.role_permissions_boundary_arn
+  use_name_prefix      = false
+
+  policies = {
+    policy = module.tekton_security_iam_policy.arn
+  }
+
+  oidc_providers = {
+    main = {
+      provider_arn               = module.eks.oidc_provider_arn
+      namespace_service_accounts = var.tekton_security_service_accounts
+    }
+  }
+
+  tags = local.tags
+}
+
+check "tekton_security_role_scope" {
+  assert {
+    condition     = !var.create_tekton_security_iam_role || alltrue([for sa in var.tekton_security_service_accounts : !can(regex(local.every_service_account_regex, sa))])
+    error_message = "tekton_security_service_accounts admits every ServiceAccount of the cluster or of a namespace to the Tekton security role. List the ServiceAccounts the security pipelines run as."
+  }
+}
+
+module "tekton_security_iam_policy" {
+  source  = "terraform-aws-modules/iam/aws//modules/iam-policy"
+  version = "6.1.0"
+
+  create = var.create_tekton_security_iam_role
+
+  name        = "AWSIRSA_${replace(title(local.cluster_name), "-", "")}_TektonSecurityAccess"
+  path        = "/"
+  description = "IAM policy granting pull access to ECR for the image scans"
+
+  policy = one(data.aws_iam_policy_document.tekton_security[*].json)
 
   tags = local.tags
 }

@@ -240,6 +240,37 @@ variable "kaniko_repository_actions" {
   }
 }
 
+# Tekton security IAM Role variables
+variable "create_tekton_security_iam_role" {
+  description = "Enable or disable the creation of IAM role for the Tekton security pipelines: the image scans pull from ECR with it. The role needs tekton_security_service_accounts and tekton_security_repositories."
+  type        = bool
+  default     = false
+}
+
+variable "tekton_security_service_accounts" {
+  description = "ServiceAccounts that may assume the Tekton security role: the one the security pipelines run as, e.g. [\"krci:tekton-security\"], or [\"*:tekton-security\"] for that name in every namespace of the cluster."
+  type        = list(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition     = alltrue([for sa in var.tekton_security_service_accounts : sa == "*" || can(regex("^[a-z0-9*?-]+:[a-z0-9*?.-]+$", sa))])
+    error_message = "tekton_security_service_accounts must be [\"*\"] or a list of \"<namespace>:<name>\" items without the \"system:serviceaccount:\" prefix: lowercase letters, digits and '-', in the name also '.', with * and ? as wildcards."
+  }
+}
+
+variable "tekton_security_repositories" {
+  description = "ECR repositories in the account and region of the cluster that the Tekton security role may pull from, e.g. [\"krci/*\"], with * and ? as wildcards. Every step of a security pipeline runs with the role, the ones that run project code included, so list only the repositories of the platform."
+  type        = list(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition     = alltrue([for repository in var.tekton_security_repositories : can(regex("^[a-z0-9*?._/-]+$", repository)) && !strcontains(repository, ".amazonaws.com")])
+    error_message = "tekton_security_repositories must be a list of ECR repository names without the registry host, e.g. \"krci/*\": lowercase letters, digits, '.', '_', '-' and '/', with * and ? as wildcards."
+  }
+}
+
 # Atlantis IAM Role variables
 variable "create_atlantis_iam_role" {
   description = "Enable or disable the creation of IAM role for Atlantis"

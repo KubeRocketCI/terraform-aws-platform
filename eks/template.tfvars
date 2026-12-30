@@ -60,3 +60,9 @@ cluster_identity_providers = {}
 # external_secrets_kms_key_arns         = [] # customer managed KMS keys that encrypt the parameters and secrets
 # kaniko_service_accounts               = ["<PLATFORM_NAMESPACE>:tekton"]
 # kaniko_repository_actions             = ["ecr:BatchCheckLayerAvailability", "ecr:BatchGetImage", "ecr:CompleteLayerUpload", "ecr:GetDownloadUrlForLayer", "ecr:InitiateLayerUpload", "ecr:PutImage", "ecr:UploadLayerPart"]
+
+# -- IAM role for the Tekton security pipelines (optional, default off) ---------
+# The image scans pull the images of the platform from ECR with this role; set its ARN as security.roleArn in the values of the edp-tekton chart.
+# create_tekton_security_iam_role  = true
+# tekton_security_service_accounts = ["<PLATFORM_NAMESPACE>:tekton-security"]
+# tekton_security_repositories     = ["<REGISTRY_SPACE>/*"]
